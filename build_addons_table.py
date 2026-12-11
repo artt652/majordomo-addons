@@ -327,18 +327,28 @@ TEMPLATE = r'''<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Каталог аддонов MajorDoMo</title>
+<script>
+  /* apply the saved theme before first paint to avoid a flash */
+  try { var t = localStorage.getItem('mjdm-addons-theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
 <link rel="alternate" type="application/rss+xml" title="Обновления аддонов MajorDoMo" href="feed.xml">
 <link rel="alternate" type="application/rss+xml" title="Обновления аддонов MajorDoMo (все)" href="feed-all.xml">
 <style>
   :root { --bg:#f3f5f7; --fg:#1d2630; --muted:#68747f; --card:#fff; --line:#dbe1e7;
           --accent:#2f7dd1; --chip:#e8eef5; --missing:#f3e6e6; --mark:#fff0b3;
           --warn-bg:#fdf0d5; --warn-fg:#8a5a00; --fresh:#1f7a45; --ver-bg:#e2f1e7; }
+  /* dark: follows the OS unless the user picked a theme; explicit choice wins both ways */
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#13181e; --fg:#e3e8ee; --muted:#8a96a3; --card:#1c232b; --line:#2b3440;
+    :root:not([data-theme="light"]) { --bg:#13181e; --fg:#e3e8ee; --muted:#8a96a3; --card:#1c232b; --line:#2b3440;
             --accent:#5aa2ee; --chip:#26303b; --missing:#352227; --mark:#5a4b12;
             --warn-bg:#3d3018; --warn-fg:#f0c674; --fresh:#6fd39a; --ver-bg:#1d3a2a; color-scheme:dark; }
   }
+  :root[data-theme="dark"] { --bg:#13181e; --fg:#e3e8ee; --muted:#8a96a3; --card:#1c232b; --line:#2b3440;
+            --accent:#5aa2ee; --chip:#26303b; --missing:#352227; --mark:#5a4b12;
+            --warn-bg:#3d3018; --warn-fg:#f0c674; --fresh:#6fd39a; --ver-bg:#1d3a2a; color-scheme:dark; }
   * { box-sizing:border-box; }
   body { margin:0; padding:16px; background:var(--bg); color:var(--fg);
          font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
@@ -391,6 +401,7 @@ TEMPLATE = r'''<!doctype html>
   .foot a.install { background:var(--accent); color:var(--card); border-radius:5px; padding:1px 8px; font-weight:600; }
   .foot a.install:hover { text-decoration:none; filter:brightness(1.1); }
   #mdBtn.set { color:var(--fresh); }
+  #themeBtn { width:2.4em; padding-inline:0; text-align:center; font-size:15px; line-height:1.3; }
   #mdPanel { flex-basis:100%; display:flex; flex-wrap:wrap; gap:8px 10px; align-items:center;
              background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
   #mdPanel[hidden] { display:none; }
@@ -427,6 +438,7 @@ TEMPLATE = r'''<!doctype html>
   <label><input type="checkbox" id="hideMissing" checked> скрыть пустые</label>
   <button type="button" id="reset" class="btn link" title="Вернуть настройки по умолчанию">сбросить</button>
   <button type="button" id="mdBtn" class="btn link" aria-expanded="false" aria-controls="mdPanel">Мой МД</button>
+  <button type="button" id="themeBtn" class="btn"></button>
   <a class="btn link rss" href="feed.xml" title="RSS: обновления опубликованных модулей">RSS</a>
   <a class="btn link rss" href="feed-all.xml" title="RSS: обновления всех модулей, включая неопубликованные">RSS (все)</a>
   <form id="mdPanel" hidden>
@@ -690,6 +702,30 @@ $('reset').addEventListener('click', () => {
   try { localStorage.removeItem(STORE); } catch (e) {}
   $('q').value = ''; apply(DEFAULTS); render();
 });
+// ---- theme: auto -> light -> dark ----
+const THEME_STORE = 'mjdm-addons-theme';
+const THEMES = {
+  auto:  { icon: '◐', label: 'Тема: как в системе', next: 'light' },
+  light: { icon: '☀', label: 'Тема: светлая',       next: 'dark' },
+  dark:  { icon: '☾', label: 'Тема: тёмная',        next: 'auto' },
+};
+let theme = document.documentElement.dataset.theme || 'auto';
+
+function showTheme() {
+  const t = THEMES[theme];
+  $('themeBtn').textContent = t.icon;
+  $('themeBtn').title = t.label + ' — нажмите, чтобы сменить';
+  $('themeBtn').setAttribute('aria-label', t.label);
+}
+$('themeBtn').addEventListener('click', () => {
+  theme = THEMES[theme].next;
+  if (theme === 'auto') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = theme;
+  try { theme === 'auto' ? localStorage.removeItem(THEME_STORE) : localStorage.setItem(THEME_STORE, theme); } catch (e) {}
+  showTheme();
+});
+showTheme();
+
 loadMd();
 load();
 render();
